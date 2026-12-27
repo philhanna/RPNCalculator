@@ -1,3 +1,5 @@
+import json
+import re
 import readline
 import subprocess
 import sys
@@ -6,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 from mpmath import acos, asin, atan, atan2, cos, exp, factorial, ln, log10, mp, mpf, pi, power, sin, sqrt, tan
 
-from evaluator import stack_needs, EXIT, NumberEntry, BooleanEntry, FALSE, TRUE, StackEntry, HexEntry
+from evaluator import stack_needs, EXIT, NumberEntry, BooleanEntry, FALSE, TRUE, StackEntry, HexEntry, StringEntry
 from evaluator.ev_help import EVHelp
 
 assert readline is not None  # Do not delete this line - needed to
@@ -174,9 +176,11 @@ class Evaluator:
         }
 
         #   Check for full line commands
-        tokens = command.split()
-        kwd = tokens[0].upper()
-        rest = " ".join(tokens[1:])
+        parts = command.split(maxsplit=1)
+        if not parts:
+            return
+        kwd = parts[0].upper()
+        rest = parts[1] if len(parts) > 1 else ""
 
         try:
             if kwd in full_line_commands:
@@ -184,7 +188,14 @@ class Evaluator:
                 return
 
             #   Evaluate each token
-            for token in tokens:
+            # Keep quoted text intact before normalizing command names.
+            for token in re.findall(r'"(?:[^"\\]|\\.)*"(?!\S)|\S+', command):
+                if token.startswith('"'):
+                    try:
+                        self.push(StringEntry(json.loads(token)))
+                    except json.JSONDecodeError as exc:
+                        raise RuntimeError("Invalid string literal") from exc
+                    continue
                 token = token.upper()
                 if token in ['Q', 'QUIT', 'EXIT']:
                     return EXIT
@@ -290,20 +301,18 @@ class Evaluator:
 
     def do_const(self, line):
         """ Defines a constant """
-        line = line.upper()
-        tokens = line.split()
+        tokens = line.split(maxsplit=1)
         if len(tokens) < 2:
             errmsg = Evaluator.MSG["BAD_CONST"]
             raise RuntimeError(errmsg)
 
         #   The constant value needs to be calculated
-        constname, *program = tokens
-        constprogram = ' '.join(program)
+        constname, constprogram = tokens
         d1 = len(self.stack)
         self.ev(constprogram)
         d2 = len(self.stack)
         if d2 == (d1 + 1):
-            self.constant[constname] = self.pop()
+            self.constant[constname.upper()] = self.pop()
         else:
             errmsg = Evaluator.MSG["BAD_CONSTP"]
             raise RuntimeError(errmsg)
@@ -323,14 +332,11 @@ class Evaluator:
         self.push(result)
 
     def do_define(self, line):
-        tokens = line.split()
-        name = tokens[0].upper()
-        tokens = tokens[1:]
-        if not tokens:
+        tokens = line.split(maxsplit=1)
+        if len(tokens) < 2:
             errmsg = Evaluator.MSG["NO_DEFINE"]
             raise RuntimeError(errmsg)
-        definition = ' '.join(tokens)
-        self.function[name] = definition
+        self.function[tokens[0].upper()] = tokens[1]
 
     def do_depth(self):
         """ (a1 a2 ... an -- a1 a2 ... an n) """
@@ -643,7 +649,8 @@ class Evaluator:
             # Save constants
             if self.constant:
                 for cname in sorted(self.constant):
-                    OFILE.write(f"const {cname.lower()} {self.constant[cname].value}\n")
+                    value = self.constant[cname].literal()
+                    OFILE.write(f"const {cname.lower()} {value}\n")
                 print(Evaluator.MSG["CON_SAVED"].format(
                     len(self.constant),
                     filename
@@ -659,7 +666,7 @@ class Evaluator:
                     index = self.variable[vname]
                     value = self.memory[index]
                     if isinstance(value, StackEntry):
-                        value = value.value
+                        value = value.literal()
                     OFILE.write("{value} {name} {token}\n".format(
                         value=value,
                         name=vname.lower(),

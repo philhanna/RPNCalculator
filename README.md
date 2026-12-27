@@ -34,6 +34,20 @@ To use `ev` again later, re-run the `source .venv/bin/activate` command first.
 
 Then copy the mainline `ev` to a directory in your path.
 
+## Strings
+
+Enclose a string in double quotes. Spaces and case are preserved, and
+`.` prints the value without the surrounding quotes. For example:
+
+```
+var greeting
+"Hello World" greeting !
+greeting @ dup . .
+```
+
+This prints `Hello World` twice. String literals use JSON escapes, so
+`\"` represents a double quote and `\\` represents a backslash.
+
 ## Commands by category
 
 * Arithmetic operations:   `+`, `-`, `*`, `/`, `%`, `/mod`, `**`, `1+`, `1-`, `abs`, `fact`, `int`, `sqrt`
