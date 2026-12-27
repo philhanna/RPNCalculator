@@ -21,7 +21,7 @@ def stack_needs(n):
         return wrapper
     return decorator
 
-from .stack_entry import StackEntry, NumberEntry, BooleanEntry, HexEntry
+from .stack_entry import StackEntry, NumberEntry, BooleanEntry, HexEntry, StringEntry
 TRUE = BooleanEntry(True)
 FALSE = BooleanEntry(False)
 from .ev import Evaluator
@@ -32,6 +32,7 @@ __all__ = [
     'NumberEntry',
     'BooleanEntry',
     'HexEntry',
+    'StringEntry',
     'TRUE',
     'FALSE',
     'get_version',

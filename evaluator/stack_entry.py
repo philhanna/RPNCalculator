@@ -1,3 +1,4 @@
+import json
 from abc import ABC, abstractmethod
 
 import mpmath
@@ -19,9 +20,21 @@ class StackEntry(ABC):
     def __eq__(self, other):
         return repr(self) == repr(other)
 
+    def literal(self):
+        """Return the input representation used when saving a program."""
+        return str(self.value)
+
     @abstractmethod
     def __repr__(self):
         ...
+
+
+class StringEntry(StackEntry):
+    def __repr__(self):
+        return f"StringEntry({self.value!r})"
+
+    def literal(self):
+        return json.dumps(self.value, ensure_ascii=False)
 
 
 class NumberEntry(StackEntry):
